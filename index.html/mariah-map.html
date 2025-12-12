@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>✨ Is Your State Safe From Mariah Carey This Christmas? ✨</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description"
+        content="Christmas map showing which U.S. states are safe from hearing 'All I Want for Christmas Is You' – and which are deep in the Mariah Zone." />
+
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+
+  <style>
+    :root{
+      --paper:#FAF6F0;
+      --frame:#FFFFFF;
+      --ink:#1D1612;
+      --muted:#6f635b;
+
+      --bd:rgba(0,0,0,.08);
+      --bdsoft:rgba(0,0,0,.05);
+
+      --radius:18px;
+      --shadow:0 22px 48px rgba(0,0,0,.16);
+
+      /* Christmas palette */
+      --evergreen:#0F5B3A;
+      --evergreen-dark:#0B3E28;
+
+      --gold:#D9B15F;
+      --gold-soft:#F1D8A1;
+
+      --title-red:#B3132B;
+
+      /* Mariah scale (warm reds) */
+      --m1:#F3E0D2; /* light */
+      --m2:#EFC6A6;
+      --m3:#E39C6D;
+      --m4:#D2673F;
+      --m5:#B93C2E;
+      --m6:#7E101D; /* deep */
+
+      --card:#FBF7EF;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background:
+        radial-gradient(1200px 650px at 50% -180px, #FFFDF8, transparent 70%),
+        radial-gradient(1200px 900px at -260px 110%, rgba(15,91,58,.28), transparent 70%),
+        radial-gradient(1200px 900px at 1200px 110%, rgba(179,19,43,.22), transparent 70%),
+        linear-gradient(#FFFDF8, var(--paper));
+      color:var(--ink);
+      font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Inter,Helvetica,Arial,sans-serif;
+      display:flex; align-items:flex-start; justify-content:center;
+      padding:26px 18px;
+    }
+
+    .wrap{width:min(1100px,100%)}
+
+    header{
+      text-align:center;
+      margin:0 0 12px;
+    }
+
+    h1{
+      margin:0;
+      font-size:clamp(1.75rem, 1.1rem + 2.1vw, 2.35rem);
+      letter-spacing:-.03em;
+      font-weight:900;
+      color:var(--title-red);
+
+      /* Christmas-card glow (subtle) */
+      text-shadow:
+        0 2px 0 rgba(255,255,255,.85),
+        0 8px 22px rgba(0,0,0,.18),
+        0 0 18px rgba(217,177,95,.38),
+        0 0 2px rgba(217,177,95,.55);
+    }
+
+    .frame{
+      background:var(--frame);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      overflow:hidden;
+      border:1px solid rgba(0,0,0,.06);
+      position:relative;
+    }
+
+    /* Candy cane border accent */
+    .frame::before{
+      content:"";
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+      border-radius:calc(var(--radius) + 1px);
+      padding:2px;
+      background:
+        repeating-linear-gradient(
+          -45deg,
+          #C71E34 0px,
+          #C71E34 5px,
+          #FFFDF9 5px,
+          #FFFDF9 10px,
+          #0B3A2B 10px,
+          #0B3A2B 15px,
+          #FFFDF9 15px,
+          #FFFDF9 20px
+        );
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite:xor;
+              mask-composite:exclude;
+      opacity:0.55;
+    }
+
+    .map{
+      padding:10px;
+      background:
+        radial-gradient(1200px 520px at 50% -60px, rgba(255,255,255,0.96), transparent 70%),
+        linear-gradient(#FFFDF8, #F7EFE3);
+      position:relative;
+      overflow:hidden;
+    }
+
+    /* Gentle snow drift (very subtle so it doesn’t look like a gimmick) */
+    .map::before,
+    .map::after{
+      content:"";
+      position:absolute;
+      inset:-50%;
+      background-image:
+        radial-gradient(2px 2px at 20px 30px, rgba(255,255,255,0.55) 0, transparent 60%),
+        radial-gradient(2px 2px at 80px 120px, rgba(255,255,255,0.65) 0, transparent 60%),
+        radial-gradient(3px 3px at 220px 90px, rgba(255,255,255,0.55) 0, transparent 60%),
+        radial-gradient(2px 2px at 330px 20px, rgba(255,255,255,0.70) 0, transparent 60%);
+      opacity:0.35;
+      animation:snow 18s linear infinite;
+      pointer-events:none;
+    }
+    .map::after{
+      animation-duration:28s;
+      opacity:0.28;
+      transform:scale(1.25);
+    }
+    @keyframes snow{
+      from{transform:translate3d(0,-36px,0);}
+      to{transform:translate3d(0,36px,0);}
+    }
+
+    svg{width:100%; height:auto; display:block}
+
+    /* Legend */
+    .legend{
+      border-top:1px solid var(--bdsoft);
+      background:linear-gradient(90deg,#FBF5E8,#F7EFE3);
+      padding:10px 16px 12px;
+      font-size:.9rem;
+    }
+
+    .meterWrap{
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:6px;
+      padding:6px 0 10px;
+    }
+
+    .meterTitle{
+      letter-spacing:.12em;
+      font-weight:900;
+      font-size:.78rem;
+      color:var(--evergreen-dark);
+    }
+
+    .meterBar{
+      width:min(520px, 92%);
+      height:10px;
+      border-radius:999px;
+      background:linear-gradient(90deg, var(--m1), var(--m2), var(--m3), var(--m4), var(--m5), var(--m6));
+      border:1px solid rgba(0,0,0,.12);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.65);
+    }
+
+    .meterLabels{
+      width:min(520px, 92%);
+      display:flex;
+      justify-content:space-between;
+      font-size:.78rem;
+      color:#7b6b60;
+    }
+
+    .legendCards{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:14px;
+      padding-top:6px;
+    }
+
+    .card{
+      background:var(--card);
+      border:1px solid rgba(0,0,0,.05);
+      border-radius:12px;
+      padding:12px 12px;
+      display:flex;
+      gap:10px;
+      align-items:flex-start;
+      box-shadow:0 8px 18px rgba(0,0,0,.06);
+    }
+
+    .dot{
+      width:14px;
+      height:14px;
+      border-radius:4px;
+      margin-top:2px;
+      border:1px solid rgba(0,0,0,.12);
+      flex:0 0 auto;
+    }
+
+    /* FINAL TOUCH: bigger + deeper red + inner shadow so it reads instantly */
+    .dot-zone{
+      width:16px;
+      height:16px;
+      border-radius:5px;
+      background:var(--m6);
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,.20);
+      border:1px solid rgba(0,0,0,.18);
+    }
+
+    .dot-safe{
+      background:var(--evergreen);
+    }
+
+    .cardTitle{
+      font-weight:900;
+      margin:0;
+      font-size:.95rem;
+      line-height:1.15;
+    }
+    .cardDesc{
+      margin:3px 0 0;
+      font-size:.82rem;
+      color:#6f6259;
+      line-height:1.25;
+    }
+
+    @media (max-width:720px){
+      .legendCards{grid-template-columns:1fr}
+      .meterBar,.meterLabels{width:100%}
+    }
+
+    footer{
+      text-align:center;
+      padding:10px 16px 14px;
+      font-size:.86rem;
+      color:var(--muted);
+      background:#FFFDF7;
+      border-top:1px solid var(--bdsoft);
+    }
+
+    .footer-source{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:10px;
+      margin-bottom:6px;
+      font-weight:800;
+      color:#3d332c;
+    }
+
+    .footer-source img{
+      width:42px;   /* bigger logo */
+      height:42px;
+      border-radius:10px;
+      box-shadow:0 8px 16px rgba(0,0,0,.10);
+      background:#fff;
+    }
+
+    .footer-note{
+      font-size:.78rem;
+      color:#7d7067;
+      line-height:1.25;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <h1>✨ Is Your State Safe From Mariah Carey This Christmas? ✨</h1>
+    </header>
+
+    <div class="frame">
+      <div class="map">
+        <svg id="mariah-map" viewBox="0 0 975 610"
+             role="img"
+             aria-label="Map of U.S. states showing where 'All I Want for Christmas Is You' is a favorite Christmas song"></svg>
+      </div>
+
+      <div class="legend">
+        <div class="meterWrap">
+          <div class="meterTitle">MARIAH METER</div>
+          <div class="meterBar"></div>
+          <div class="meterLabels">
+            <span>Less Mariah</span>
+            <span>More Mariah</span>
+          </div>
+        </div>
+
+        <div class="legendCards">
+          <div class="card">
+            <span class="dot dot-safe"></span>
+            <div>
+              <p class="cardTitle">Mariah-Free</p>
+              <p class="cardDesc">Green = you’re safe. For now.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <span class="dot dot-zone"></span>
+            <div>
+              <p class="cardTitle">Mariah Zone</p>
+              <p class="cardDesc">Warm reds = “All I Want…” is a fave.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer>
+        <div class="footer-source">
+          <img src="https://i.postimg.cc/3RGy6400/CSB-ICON.png" alt="Canada Sports Betting logo">
+          <span>Source: Canada Sports Betting</span>
+        </div>
+        <div class="footer-note">
+          More red = more Mariah. Green means you’re safe… for now.
+        </div>
+      </footer>
+    </div>
+  </div>
+
+<script>
+/* ---------- Mariah image (cutout) ---------- */
+const MARIAH_IMG_URL = "https://i.postimg.cc/ncttJsgk/mariah-carey-christmas.png";
+
+/* ---------- Data: favorite song(s) + probability ---------- */
+const STATE_ROWS = [
+  {state:'Alabama',      songs:['All I Want for Christmas Is You'],                               prob:13.42},
+  {state:'Alaska',       songs:['All I Want for Christmas Is You','Rudolph the Red-Nosed Reindeer'], prob:10.17},
+  {state:'Arizona',      songs:['All I Want for Christmas Is You','Feliz Navidad','Jingle Bells'], prob:11.61},
+  {state:'Arkansas',     songs:['All I Want for Christmas Is You','Jingle Bells'],                prob:12.63},
+  {state:'California',   songs:['All I Want for Christmas Is You','Feliz Navidad','Jingle Bells'], prob:12.59},
+  {state:'Colorado',     songs:['All I Want for Christmas Is You','Jingle Bells'],                prob:11.89},
+  {state:'Connecticut',  songs:['All I Want for Christmas Is You'],                               prob:14.18},
+  {state:'Delaware',     songs:['All I Want for Christmas Is You'],                               prob:10.48},
+  {state:'Florida',      songs:['All I Want for Christmas Is You','Feliz Navidad'],              prob:15.15},
+  {state:'Georgia',      songs:['All I Want for Christmas Is You'],                               prob:13.94},
+  {state:'Hawaii',       songs:['All I Want for Christmas Is You'],                               prob:14.46},
+  {state:'Idaho',        songs:['All I Want for Christmas Is You','Rudolph the Red-Nosed Reindeer','White Christmas'], prob:9.91},
+  {state:'Illinois',     songs:['All I Want for Christmas Is You','Jingle Bells'],                prob:12.08},
+  {state:'Indiana',      songs:['All I Want for Christmas Is You'],                               prob:10.82},
+  {state:'Iowa',         songs:['All I Want for Christmas Is You'],                               prob:10.34},
+  {state:'Kansas',       songs:['All I Want for Christmas Is You'],                               prob:11.24},
+  {state:'Kentucky',     songs:['All I Want for Christmas Is You','Jingle Bells','Rudolph the Red-Nosed Reindeer'], prob:12.08},
+  {state:'Louisiana',    songs:['All I Want for Christmas Is You'],                               prob:16.75},
+  {state:'Maine',        songs:['Rudolph the Red-Nosed Reindeer'],                                prob:9.27},
+  {state:'Maryland',     songs:['All I Want for Christmas Is You'],                               prob:14.43},
+  {state:'Massachusetts',songs:['All I Want for Christmas Is You'],                               prob:12.23},
+  {state:'Michigan',     songs:['All I Want for Christmas Is You'],                               prob:13.13},
+  {state:'Minnesota',    songs:['All I Want for Christmas Is You'],                               prob:10.91},
+  {state:'Mississippi',  songs:['All I Want for Christmas Is You'],                               prob:14.70},
+  {state:'Missouri',     songs:['All I Want for Christmas Is You'],                               prob:11.92},
+  {state:'Montana',      songs:['Rudolph the Red-Nosed Reindeer'],                                prob:8.73},
+  {state:'Nebraska',     songs:['All I Want for Christmas Is You'],                               prob:11.11},
+  {state:'Nevada',       songs:['All I Want for Christmas Is You','Feliz Navidad'],              prob:12.99},
+  {state:'New Hampshire',songs:['Rudolph the Red-Nosed Reindeer'],                                prob:8.70},
+  {state:'New Jersey',   songs:['All I Want for Christmas Is You','Feliz Navidad'],              prob:12.49},
+  {state:'New Mexico',   songs:['All I Want for Christmas Is You'],                               prob:9.98},
+  {state:'New York',     songs:['All I Want for Christmas Is You'],                               prob:13.73},
+  {state:'North Carolina',songs:['All I Want for Christmas Is You'],                              prob:14.72},
+  {state:'North Dakota', songs:['Rudolph the Red-Nosed Reindeer'],                                prob:10.19},
+  {state:'Ohio',         songs:['All I Want for Christmas Is You'],                               prob:12.85},
+  {state:'Oklahoma',     songs:['All I Want for Christmas Is You'],                               prob:13.34},
+  {state:'Oregon',       songs:['All I Want for Christmas Is You'],                               prob:9.75},
+  {state:'Pennsylvania', songs:['All I Want for Christmas Is You'],                               prob:13.10},
+  {state:'Rhode Island', songs:['All I Want for Christmas Is You'],                               prob:12.37},
+  {state:'South Carolina',songs:['All I Want for Christmas Is You'],                              prob:11.87},
+  {state:'South Dakota', songs:['Jingle Bells','Rudolph the Red-Nosed Reindeer'],                prob:9.46},
+  {state:'Tennessee',    songs:['All I Want for Christmas Is You'],                               prob:13.51},
+  {state:'Texas',        songs:['All I Want for Christmas Is You','Feliz Navidad','Jingle Bells'], prob:12.84},
+  {state:'Utah',         songs:['All I Want for Christmas Is You'],                               prob:10.32},
+  {state:'Vermont',      songs:['Rudolph the Red-Nosed Reindeer'],                                prob:9.86},
+  {state:'Virginia',     songs:['All I Want for Christmas Is You','Jingle Bells'],               prob:11.55},
+  {state:'Washington',   songs:['All I Want for Christmas Is You'],                               prob:13.09},
+  {state:'West Virginia',songs:['Rudolph the Red-Nosed Reindeer'],                                prob:10.74},
+  {state:'Wisconsin',    songs:['All I Want for Christmas Is You'],                               prob:11.94},
+  {state:'Wyoming',      songs:['Rudolph the Red-Nosed Reindeer'],                                prob:9.12}
+];
+
+const ROW_BY_STATE = Object.fromEntries(STATE_ROWS.map(r => [r.state, r]));
+function hasMariah(row){
+  return row && row.songs.includes('All I Want for Christmas Is You');
+}
+
+/* Warm-red intensity scale */
+function mariahColor(prob){
+  if (prob >= 16) return getCSS('--m6');
+  if (prob >= 14.5) return getCSS('--m5');
+  if (prob >= 13) return getCSS('--m4');
+  if (prob >= 12) return getCSS('--m3');
+  if (prob >= 11) return getCSS('--m2');
+  return getCSS('--m1');
+}
+
+function getCSS(varName){
+  return getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+}
+
+const SAFE_COLOR = getCSS('--evergreen');
+
+/* ---------- Map render ---------- */
+const svg = d3.select("#mariah-map");
+const width = 975, height = 610;
+const projection = d3.geoAlbersUsa().scale(1300).translate([width/2, height/2]);
+const path = d3.geoPath(projection);
+
+d3.json("https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json").then(us => {
+  const states = topojson.feature(us, us.objects.states).features;
+  const defs = svg.append("defs");
+
+  // clipPaths per state
+  states.forEach(d => {
+    const id = `cp-${d.properties.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`;
+    defs.append("clipPath").attr("id", id).append("path").attr("d", path(d));
+    d._clipId = id;
+  });
+
+  // soft halo filter for image
+  const f = defs.append("filter").attr("id","faceShadow")
+    .attr("x","-25%").attr("y","-25%").attr("width","150%").attr("height","150%");
+  f.append("feDropShadow").attr("dx",0).attr("dy",0).attr("stdDeviation",0.7)
+    .attr("flood-color","#fff").attr("flood-opacity",0.9);
+  f.append("feDropShadow").attr("dx",0.7).attr("dy",1.0).attr("stdDeviation",1.2)
+    .attr("flood-color","#000").attr("flood-opacity",0.25);
+
+  const g = svg.attr("viewBox", `0 0 ${width} ${height}`).append("g");
+  const layer = g.selectAll("g.state").data(states).join("g").attr("class","state");
+
+  // fill
+  layer.append("path")
+    .attr("d", path)
+    .attr("fill", d => {
+      const row = ROW_BY_STATE[d.properties.name];
+      if (!row) return "#f3f3f3";
+      return hasMariah(row) ? mariahColor(row.prob) : SAFE_COLOR;
+    });
+
+  // FINAL BORDER UPGRADE: snowy double-stroke
+  // outer soft evergreen (very low opacity) gives depth
+  layer.append("path")
+    .attr("d", path)
+    .attr("fill","none")
+    .attr("stroke", "#0B3E28")
+    .attr("stroke-opacity", 0.18)
+    .attr("stroke-width", 2.2)
+    .attr("stroke-linejoin","round");
+
+  // inner crisp white line reads as “snow”
+  layer.append("path")
+    .attr("d", path)
+    .attr("fill","none")
+    .attr("stroke", "#FFFFFF")
+    .attr("stroke-opacity", 0.92)
+    .attr("stroke-width", 1.1)
+    .attr("stroke-linejoin","round");
+
+  // Mariah overlays for Mariah states (AESTHETIC sizing only)
+  const gFaces = g.append("g");
+  states.forEach(d => {
+    const name = d.properties.name;
+    const row  = ROW_BY_STATE[name];
+    if (!row || !hasMariah(row) || !MARIAH_IMG_URL) return;
+
+    const [[x0,y0],[x1,y1]] = path.bounds(d);
+    const w = Math.max(40, x1-x0), h = Math.max(40, y1-y0);
+    const minSide = Math.min(w, h);
+
+    // aesthetic sizing: consistent, readable, avoids tiny postage stamps
+    // (clamped so it never overwhelms small states)
+    let targetH = Math.max(56, Math.min(92, minSide * 0.85));
+    let targetW = targetH * 0.52;
+
+    // keep within bounds
+    const maxH = h - 6;
+    const maxW = w - 6;
+    const scale = Math.min(1, maxH / targetH, maxW / targetW);
+    targetH *= scale;
+    targetW *= scale;
+
+    const x = x0 + (w - targetW) / 2;
+    const y = y0 + (h - targetH) / 2;
+
+    gFaces.append("image")
+      .attr("href", MARIAH_IMG_URL)
+      .attr("x", x).attr("y", y)
+      .attr("width", targetW).attr("height", targetH)
+      .attr("opacity", 0.98)
+      .style("pointer-events","none")
+      .attr("preserveAspectRatio","xMidYMid meet")
+      .attr("clip-path", `url(#${d._clipId})`)
+      .attr("filter","url(#faceShadow)");
+  });
+});
+</script>
+</body>
+</html>
